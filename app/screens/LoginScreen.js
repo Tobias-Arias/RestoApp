@@ -1,53 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { supabase } from '../../config/supabase'; // ✅ Import normal y correcto
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [supabase, setSupabase] = useState(null);
   const router = useRouter();
 
-  // Cargar Supabase solo en cliente
-  useEffect(() => {
-    const initSupabase = async () => {
-      try {
-        const supabaseModule = await import('../../config/supabase');
-        setSupabase(supabaseModule.supabase);
-      } catch (error) {
-        console.log('Error cargando Supabase:', error);
-      }
-    };
-    initSupabase();
-  }, []);
-
   const handleLogin = async () => {
-    if (!supabase) {
-      Alert.alert('Error', 'Sistema no cargado aún');
-      return;
-    }
-    
     if (!email || !password) {
       Alert.alert('Error', 'Por favor completá todos los campos');
       return;
     }
 
     setLoading(true);
-    
+
     try {
       console.log('🔐 Intentando login con:', email);
-      
+
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password: password,
@@ -61,7 +43,7 @@ export default function LoginScreen() {
 
       console.log('✅ Login exitoso! User:', data.user);
 
-      // 🔥 **CORRECCIÓN: Obtener el rol del usuario y redirigir directamente**
+      // 🔥 Obtener el rol del usuario
       const { data: userData, error: userError } = await supabase
         .from('empleados')
         .select('rol')
@@ -75,10 +57,9 @@ export default function LoginScreen() {
       }
 
       const userRol = userData?.rol;
-
       console.log('🎯 Rol del usuario:', userRol);
 
-      // 🔥 **REDIRECCIÓN DIRECTA SEGÚN ROL - SIN DASHBOARD**
+      // 🔥 Redirección directa según rol
       if (userRol === 'gerente') {
         router.replace('/screens/GerenteScreen');
       } else if (userRol === 'mozo') {
@@ -88,7 +69,6 @@ export default function LoginScreen() {
       } else {
         Alert.alert('Error', 'Rol de usuario no reconocido');
       }
-      
     } catch (error) {
       Alert.alert('Error', 'Ocurrió un error inesperado');
       console.log('❌ Error catch:', error);
@@ -98,7 +78,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
@@ -120,7 +100,7 @@ export default function LoginScreen() {
             keyboardType="email-address"
             placeholderTextColor="#999"
           />
-          
+
           <TextInput
             style={styles.input}
             placeholder="Contraseña"
@@ -130,17 +110,15 @@ export default function LoginScreen() {
             placeholderTextColor="#999"
           />
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.button, loading && styles.buttonDisabled]}
             onPress={handleLogin}
-            disabled={loading || !supabase}
+            disabled={loading}
           >
             {loading ? (
               <ActivityIndicator color="white" />
             ) : (
-              <Text style={styles.buttonText}>
-                {!supabase ? 'Cargando...' : 'Ingresar'}
-              </Text>
+              <Text style={styles.buttonText}>Ingresar</Text>
             )}
           </TouchableOpacity>
         </View>
