@@ -32,9 +32,37 @@ export default function ScreensLayout() {
         }} 
       />
 
-      {/* MOZO Y COCINERO - SIN HEADER */}
-      <Stack.Screen name="MozoScreen" options={{ headerShown: false }} />
-      <Stack.Screen name="CocineroScreen" options={{ headerShown: false }} />
+      {/* Login - estilo custom para tema oscuro */}
+      <Stack.Screen
+        name="LoginScreen"
+        options={{
+          headerShown: true,
+          title: 'Iniciar sesión',
+          headerStyle: { backgroundColor: '#121212' },
+          headerTintColor: '#fff',
+          headerTitleAlign: 'center',
+        }}
+      />
+
+      {/* MOZO Y COCINERO - CON HEADER Y FLECHA DE RETORNO */}
+      <Stack.Screen 
+        name="MozoScreen" 
+        options={{ 
+          headerShown: true,
+          title: 'Vista Mozo',
+          headerStyle: { backgroundColor: '#28a745' },
+          headerTintColor: '#fff',
+        }} 
+      />
+      <Stack.Screen 
+        name="CocineroScreen" 
+        options={{ 
+          headerShown: true,
+          title: 'Vista Cocina',
+          headerStyle: { backgroundColor: '#dc3545' },
+          headerTintColor: '#fff',
+        }} 
+      />
     </Stack>
   );
 }

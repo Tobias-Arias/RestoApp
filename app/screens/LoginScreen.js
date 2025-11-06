@@ -5,10 +5,10 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View
 } from 'react-native';
 import { supabase } from '../../config/supabase'; // ✅ Import normal y correcto
@@ -16,8 +16,16 @@ import { supabase } from '../../config/supabase'; // ✅ Import normal y correct
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [focused, setFocused] = useState(null); // 'email' | 'password' | null
+  const [btnHover, setBtnHover] = useState(false);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+
+  const FONT_FAMILY = Platform.select({
+    ios: 'Inter',
+    android: 'Roboto',
+    default: 'System'
+  });
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -92,35 +100,53 @@ export default function LoginScreen() {
         {/* Formulario */}
         <View style={styles.form}>
           <TextInput
-            style={styles.input}
+            style={[
+              styles.input,
+              focused === 'email' && styles.inputFocused,
+              { fontFamily: FONT_FAMILY }
+            ]}
             placeholder="Email"
+            placeholderTextColor="#9ca3af"
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
             keyboardType="email-address"
-            placeholderTextColor="#999"
+            onFocus={() => setFocused('email')}
+            onBlur={() => setFocused(null)}
           />
 
           <TextInput
-            style={styles.input}
+            style={[
+              styles.input,
+              focused === 'password' && styles.inputFocused,
+              { fontFamily: FONT_FAMILY }
+            ]}
             placeholder="Contraseña"
+            placeholderTextColor="#9ca3af"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
-            placeholderTextColor="#999"
+            onFocus={() => setFocused('password')}
+            onBlur={() => setFocused(null)}
           />
 
-          <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
+          <Pressable
             onPress={handleLogin}
             disabled={loading}
+            onHoverIn={() => setBtnHover(true)}
+            onHoverOut={() => setBtnHover(false)}
+            style={({ pressed }) => [
+              styles.button,
+              (pressed || btnHover) && styles.buttonHover,
+              loading && styles.buttonDisabled
+            ]}
           >
             {loading ? (
-              <ActivityIndicator color="white" />
+              <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.buttonText}>Ingresar</Text>
+              <Text style={[styles.buttonText, { fontFamily: FONT_FAMILY }]}>Ingresar</Text>
             )}
-          </TouchableOpacity>
+          </Pressable>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -130,61 +156,87 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#667eea',
+    backgroundColor: '#121212',
   },
   content: {
     flex: 1,
     justifyContent: 'center',
-    padding: 20,
+    padding: 24,
+    alignItems: 'center',
   },
   header: {
     alignItems: 'center',
-    marginBottom: 50,
+    marginBottom: 36,
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: 'white',
+    fontSize: 26,
+    fontWeight: '700',
+    color: '#ffffff',
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   subtitle: {
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.8)',
+    fontSize: 14,
+    color: '#9ca3af',
     textAlign: 'center',
   },
   form: {
-    backgroundColor: 'white',
-    padding: 25,
-    borderRadius: 20,
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#1f1f1f',
+    padding: 22,
+    borderRadius: 14,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.3,
-    shadowRadius: 8,
+    shadowRadius: 20,
     elevation: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.03)',
   },
   input: {
-    borderWidth: 2,
-    borderColor: '#e1e5e9',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 16,
     fontSize: 16,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'transparent',
+    color: '#e6eef8',
+  },
+  inputFocused: {
+    borderColor: '#00B8D9',
+    shadowColor: '#00B8D9',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 4,
+    backgroundColor: 'rgba(0,0,0,0.2)'
   },
   button: {
-    backgroundColor: '#667eea',
-    padding: 18,
+    backgroundColor: '#00B8D9',
+    paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
-    marginTop: 10,
+    marginTop: 6,
+    shadowColor: '#00B8D9',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 6,
+  },
+  buttonHover: {
+    transform: [{ scale: 1.01 }],
+    shadowOpacity: 0.28,
+    shadowRadius: 24,
+    elevation: 8,
   },
   buttonDisabled: {
     opacity: 0.6,
   },
   buttonText: {
     color: 'white',
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

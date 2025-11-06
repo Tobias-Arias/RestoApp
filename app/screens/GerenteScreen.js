@@ -1,24 +1,22 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Modal,
+  ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Alert,
-  ActivityIndicator,
-  Modal,
-  FlatList,
-  UIManager,
-  Platform,
+  View
 } from "react-native";
-import { useRouter } from "expo-router";
-import { supabase } from "../../config/supabase";
 import {
+  obtenerEstadisticasCompletas,
   obtenerEstadisticasVentas,
   obtenerHistorialFacturas,
-  obtenerEstadisticasCompletas,
 } from "../../config/facturacion";
+import { supabase } from "../../config/supabase";
 
 export default function GerenteScreen() {
   const router = useRouter();
@@ -79,7 +77,8 @@ export default function GerenteScreen() {
     if (error) {
       Alert.alert("Error", "No se pudo cerrar sesión");
     } else {
-      router.push("/screens/LoginScreen");
+      // Replace the current route so the back button does not return to the dashboard
+      router.replace("/screens/LoginScreen");
     }
   };
 
@@ -88,6 +87,7 @@ export default function GerenteScreen() {
       title: "👨‍🍳 Ver Pantalla Mozo",
       description: "Gestionar mesas y pedidos",
       route: "/screens/MozoScreen",
+      params: { viewAsGerente: true },
       color: "#667eea",
     },
     {
@@ -124,7 +124,10 @@ export default function GerenteScreen() {
           styles.menuButton,
           { backgroundColor: item.color },
         ]}
-        onPress={item.action || (() => router.push(item.route))}
+        onPress={item.action || (() => router.push({
+          pathname: item.route,
+          params: item.params
+        }))}
       >
         <View style={styles.menuButtonContent}>
           <Text style={styles.menuButtonTitle}>{item.title}</Text>
@@ -344,45 +347,46 @@ export default function GerenteScreen() {
           <>
             {reportesDetallados && (
               <>
-                <View style={styles.statsSection}>
+                <View style={[styles.statsSection, { paddingHorizontal: 24 }]}>
                   <Text style={styles.sectionTitle}>Resumen de Ventas</Text>
                   <View style={styles.resumenContainer}>
                     <View style={styles.resumenCard}>
-                      <Text style={styles.resumenNumber}>
+                      <Text style={[styles.resumenNumber, { fontSize: 24 }]}>
                         ${reportesDetallados.totalRecaudado}
                       </Text>
-                      <Text style={styles.resumenLabel}>Total Recaudado</Text>
+                      <Text style={[styles.resumenLabel, { fontSize: 16 }]}>Total Recaudado</Text>
                     </View>
                     <View style={styles.resumenCard}>
-                      <Text style={styles.resumenNumber}>
+                      <Text style={[styles.resumenNumber, { fontSize: 24 }]}>
                         {reportesDetallados.totalFacturas}
                       </Text>
-                      <Text style={styles.resumenLabel}>Total Facturas</Text>
+                      <Text style={[styles.resumenLabel, { fontSize: 16 }]}>Total Facturas</Text>
                     </View>
                     <View style={styles.resumenCard}>
-                      <Text style={styles.resumenNumber}>
+                      <Text style={[styles.resumenNumber, { fontSize: 24 }]}>
                         ${reportesDetallados.totalPropina}
                       </Text>
-                      <Text style={styles.resumenLabel}>Total Propina</Text>
+                      <Text style={[styles.resumenLabel, { fontSize: 16 }]}>Total Propina</Text>
                     </View>
                   </View>
                 </View>
 
-                {renderMetodosPago()}
-                {renderProductosMasVendidos()}
-                {renderVentasPorHora()}
+                <View style={{ paddingHorizontal: 24 }}>
+                  {renderMetodosPago()}
+                  {renderProductosMasVendidos()}
+                  {renderVentasPorHora()}
+                </View>
               </>
             )}
           </>
         )}
+        {/* LOGOUT BUTTON */}
+        <View style={styles.logoutContainer}>
+          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+            <Text style={styles.logoutText}>Cerrar Sesión</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
-
-      {/* FOOTER */}
-      <View style={styles.footer}>
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <Text style={styles.logoutText}>Cerrar Sesión</Text>
-        </TouchableOpacity>
-      </View>
 
       {/* MODAL HISTORIAL */}
       <Modal
@@ -477,13 +481,17 @@ const styles = StyleSheet.create({
   tabActive: { borderBottomWidth: 3, borderBottomColor: "#667eea" },
   tabText: { fontSize: 16, fontWeight: "600", color: "#666" },
   tabTextActive: { color: "#667eea", fontWeight: "bold" },
-  statsSection: { backgroundColor: "white", paddingVertical: 20 },
+  statsSection: { 
+    backgroundColor: "white", 
+    paddingVertical: 20,
+    marginBottom: 10
+  },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: "bold",
     color: "#333",
-    marginBottom: 15,
-    paddingHorizontal: 20,
+    marginBottom: 20,
+    marginTop: 10,
   },
   statsScroll: { paddingLeft: 15 },
   statsContainer: { flexDirection: "row", paddingRight: 15 },
@@ -546,11 +554,9 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     marginLeft: 10,
   },
-  footer: {
-    backgroundColor: "white",
-    paddingVertical: 15,
-    borderTopWidth: 1,
-    borderTopColor: "#dee2e6",
+  logoutContainer: {
+    paddingVertical: 30,
+    paddingHorizontal: 20,
     alignItems: "center",
   },
   logoutButton: {
@@ -559,7 +565,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
     borderRadius: 10,
   },
-  logoutText: { color: "white", fontSize: 16, fontWeight: "bold" },
+  logoutText: { 
+    color: "white", 
+    fontSize: 16, 
+    fontWeight: "bold" 
+  },
   modalContainer: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
@@ -613,43 +623,45 @@ const styles = StyleSheet.create({
   emptyHistorial: { alignItems: "center", marginVertical: 20 },
   emptyHistorialText: { color: "#666" },
   metodoItem: { flexDirection: "row", alignItems: "center", marginVertical: 6 },
-  metodoNombre: { flex: 1, fontSize: 14, color: "#333" },
+  metodoNombre: { flex: 1, fontSize: 16, color: "#333", fontWeight: "500" },
   metodoBarraContainer: {
     flex: 3,
     backgroundColor: "#e9ecef",
-    height: 10,
-    borderRadius: 5,
-    marginHorizontal: 10,
+    height: 12,
+    borderRadius: 6,
+    marginHorizontal: 15,
   },
-  metodoBarra: { backgroundColor: "#667eea", height: 10, borderRadius: 5 },
+  metodoBarra: { backgroundColor: "#667eea", height: 12, borderRadius: 6 },
   metodoPorcentaje: {
-    width: 60,
+    width: 70,
     textAlign: "right",
-    fontSize: 12,
+    fontSize: 15,
     color: "#555",
+    fontWeight: "500"
   },
   productoItem: {
     flexDirection: "row",
     alignItems: "center",
-    marginVertical: 6,
+    marginVertical: 8,
+    paddingVertical: 4,
   },
   productoPosicion: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "bold",
     color: "#333",
-    width: 25,
+    width: 30,
   },
   productoInfo: { flex: 1 },
-  productoNombre: { fontSize: 14, fontWeight: "600", color: "#333" },
-  productoDetalles: { fontSize: 12, color: "#555" },
-  horaItem: { flexDirection: "row", alignItems: "center", marginVertical: 5 },
-  horaTexto: { width: 60, fontSize: 13, color: "#333" },
+  productoNombre: { fontSize: 16, fontWeight: "600", color: "#333" },
+  productoDetalles: { fontSize: 14, color: "#555", marginTop: 2 },
+  horaItem: { flexDirection: "row", alignItems: "center", marginVertical: 8 },
+  horaTexto: { width: 70, fontSize: 15, color: "#333", fontWeight: "500" },
   horaBarraContainer: {
     flex: 1,
     backgroundColor: "#e9ecef",
-    height: 10,
-    borderRadius: 5,
-    marginHorizontal: 10,
+    height: 12,
+    borderRadius: 6,
+    marginHorizontal: 15,
   },
   horaBarra: { backgroundColor: "#28a745", height: 10, borderRadius: 5 },
   horaCantidad: { width: 30, textAlign: "right", fontSize: 12, color: "#555" },

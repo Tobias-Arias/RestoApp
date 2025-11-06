@@ -1,25 +1,26 @@
 // screens/JS_MozoScreen.js - VERSIÓN COMPLETA CON SISTEMA DE COBRO INTEGRADO
-import React, { useState, useEffect } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
-  View,
+  Alert,
+  BackHandler,
+  FlatList,
+  Modal,
+  ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Alert,
-  Modal,
-  FlatList,
-  BackHandler
+  View
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { supabase } from '../../config/supabase';
 import { crearFactura } from '../../config/facturacion';
+import { supabase } from '../../config/supabase';
 import ModalCobro from '../components/ModalCobro';
 import ModalEfectivo from '../components/ModalEfectivo';
 import ModalTarjetaTransferencia from '../components/ModalTarjetaTransferencia';
 
 function MozoScreen() {
   const router = useRouter();
+  const { viewAsGerente } = useLocalSearchParams();
   const [mesas, setMesas] = useState([]);
   const [productos, setProductos] = useState([]);
   const [mesaSeleccionada, setMesaSeleccionada] = useState(null);
@@ -33,6 +34,15 @@ function MozoScreen() {
   const [opcionesModal, setOpcionesModal] = useState(false);
   const [mesaOpciones, setMesaOpciones] = useState(null);
   const [cerrarSesionModal, setCerrarSesionModal] = useState(false);
+  
+  // ESTADO PARA CATEGORÍAS EXPANDIDAS
+  const [categoriaExpanded, setCategoriaExpanded] = useState({
+    'Entradas': true,
+    'Plato Principal': true,
+    'Postres': true,
+    'Bebidas': true,
+    'Otros': true
+  });
 
   // ESTADOS PARA PEDIDOS LISTOS
   const [pedidosListos, setPedidosListos] = useState([]);
@@ -84,56 +94,79 @@ function MozoScreen() {
 
   const cargarDatosMozo = async () => {
     console.log('📊 Estado de mesas:', mesas.map(m => ({numero: m.numero, estado: m.estado})));
-    try {
-      setLoading(true);
-      
-      // 1. Obtener el usuario logueado
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
+  try {
+    setLoading(true);
+    
+    // 1. Obtener el usuario logueado
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError) throw userError;
 
-      // 2. Obtener datos del usuario actual
-      const { data: usuarioData, error: usuarioError } = await supabase
+    let query;
+    if (viewAsGerente) {
+      // Si es el gerente viendo la pantalla, establecer rol directamente
+      setMozoActual({
+        id: user.id,
+        rol: 'gerente',
+        nombre: 'Vista Gerente'
+      });
+
+      // Cargar todas las mesas sin filtro
+      query = supabase.from('mesas').select('*').order('numero');
+    } else {
+      // Flujo normal para mozos
+      // Usar el email del usuario autenticado para buscar el registro en `empleados`.
+      // Esto es más robusto en caso de que el id del auth user no coincida con el id de la tabla empleados.
+      console.log('🔎 Buscando empleado por email:', user?.email);
+      const { data: empleado, error: empleadoError } = await supabase
         .from('empleados')
-        .select('id, nombre, email, rol')
-        .eq('email', user.email)
+        .select('*')
+        .eq('email', (user?.email || '').toLowerCase())
         .single();
 
-      if (usuarioError) throw usuarioError;
-      
-      setMozoActual(usuarioData);
-
-      // 3. Cargar mesas
-      let mesasQuery = supabase
-        .from('mesas')
-        .select('*')
-        .order('numero');
-
-      if (usuarioData.rol !== 'gerente') {
-        mesasQuery = mesasQuery.eq('mozo_id', usuarioData.id);
+      if (empleadoError) {
+        console.error('❌ Error buscando empleado:', empleadoError);
+        throw empleadoError;
       }
 
-      const { data: mesasData, error: mesasError } = await mesasQuery;
+      if (!empleado) {
+        console.warn('⚠️ No se encontró empleado para el usuario:', user?.email);
+        Alert.alert('Error', 'No se encontró un registro de empleado asociado a este usuario');
+        setMozoActual(null);
+        setMesas([]);
+        return;
+      }
 
-      if (mesasError) throw mesasError;
+      setMozoActual(empleado);
 
-      // 4. Cargar productos del menú
-      const { data: productosData, error: productosError } = await supabase
-        .from('productos')
+      // Si no es gerente, filtrar solo las mesas asignadas
+      query = supabase.from('mesas')
         .select('*')
-        .eq('activo', true);
-
-      if (productosError) throw productosError;
-
-      setMesas(mesasData || []);
-      setProductos(productosData || []);
-      
-    } catch (error) {
-      console.log('❌ Error cargando datos:', error);
-      Alert.alert('Error', 'Error cargando datos');
-    } finally {
-      setLoading(false);
+        .order('numero')
+        .eq('mozo_id', empleado.id);
     }
-  };
+
+    // Ejecutar la consulta de mesas
+    const { data: mesas, error: mesasError } = await query;
+    if (mesasError) throw mesasError;
+    setMesas(mesas || []);
+
+    // 4. Obtener el menú
+    const { data: menu, error: menuError } = await supabase
+      .from('productos')
+      .select('*')
+      .eq('activo', true)
+      .order('nombre');
+
+    if (menuError) throw menuError;
+    setProductos(menu || []);
+
+  } catch (error) {
+    console.error('❌ Error cargando datos:', error);
+    Alert.alert('Error', 'No se pudieron cargar los datos del mozo');
+  } finally {
+    setLoading(false);
+  }
+};
 
   // CARGAR PEDIDOS LISTOS - FILTRADO SOLO POR MESAS DEL MOZO ACTUAL
   const cargarPedidosListos = async () => {
@@ -418,6 +451,24 @@ function MozoScreen() {
     setTimeout(() => {
     procesarCobro(datosCompletos);
   }, 300);
+  };
+
+  // ORGANIZAR PRODUCTOS POR CATEGORÍA
+  const productoPorCategoria = (productos) => {
+    return productos.reduce((acc, producto) => {
+      const categoria = producto.categoria || 'Otros';
+      if (!acc[categoria]) {
+        acc[categoria] = [];
+      }
+      acc[categoria].push(producto);
+      return acc;
+    }, {
+      'Entradas': [],
+      'Plato Principal': [],
+      'Postres': [],
+      'Bebidas': [],
+      'Otros': []
+    });
   };
 
   // AGREGAR PRODUCTO AL PEDIDO
@@ -867,33 +918,61 @@ function MozoScreen() {
             </Text>
 
             <ScrollView style={styles.productosList}>
-              {productos.map(producto => (
-                <View key={producto.id} style={styles.productoItem}>
-                  <View style={styles.productoInfo}>
-                    <Text style={styles.productoNombre}>{producto.nombre}</Text>
-                    <Text style={styles.productoPrecio}>${producto.precio}</Text>
-                  </View>
-                  <View style={styles.productoActions}>
-                    <TouchableOpacity 
-                      style={styles.cantidadButton}
-                      onPress={() => quitarDelPedido(producto.id)}
+              {Object.entries(productoPorCategoria(productos)).map(([categoria, productosCategoria]) => {
+                if (productosCategoria.length === 0) return null;
+                return (
+                  <View key={categoria} style={styles.categoriaContainer}>
+                    <TouchableOpacity
+                      style={styles.categoriaHeader}
+                      onPress={() => {
+                        // Toggle category expansion
+                        setCategoriaExpanded(prev => ({
+                          ...prev,
+                          [categoria]: !prev[categoria]
+                        }));
+                      }}
                     >
-                      <Text style={styles.cantidadText}>-</Text>
+                      <Text style={styles.categoriaTitulo}>
+                        {categoria === 'Entradas' ? '🥗' :
+                         categoria === 'Plato Principal' ? '🍽️' :
+                         categoria === 'Postres' ? '🍰' :
+                         categoria === 'Bebidas' ? '🥤' : '📋'} {categoria}
+                      </Text>
+                      <Text style={styles.categoriaFlecha}>
+                        {categoriaExpanded[categoria] ? '▼' : '▶'}
+                      </Text>
                     </TouchableOpacity>
                     
-                    <Text style={styles.cantidad}>
-                      {pedidoActual.find(item => item.producto_id === producto.id)?.cantidad || 0}
-                    </Text>
-                    
-                    <TouchableOpacity 
-                      style={styles.cantidadButton}
-                      onPress={() => agregarAlPedido(producto)}
-                    >
-                      <Text style={styles.cantidadText}>+</Text>
-                    </TouchableOpacity>
+                    {categoriaExpanded[categoria] && productosCategoria.map(producto => (
+                      <View key={producto.id} style={styles.productoItem}>
+                        <View style={styles.productoInfo}>
+                          <Text style={styles.productoNombre}>{producto.nombre}</Text>
+                          <Text style={styles.productoPrecio}>${producto.precio}</Text>
+                        </View>
+                        <View style={styles.productoActions}>
+                          <TouchableOpacity 
+                            style={styles.cantidadButton}
+                            onPress={() => quitarDelPedido(producto.id)}
+                          >
+                            <Text style={styles.cantidadText}>-</Text>
+                          </TouchableOpacity>
+                          
+                          <Text style={styles.cantidad}>
+                            {pedidoActual.find(item => item.producto_id === producto.id)?.cantidad || 0}
+                          </Text>
+                          
+                          <TouchableOpacity 
+                            style={styles.cantidadButton}
+                            onPress={() => agregarAlPedido(producto)}
+                          >
+                            <Text style={styles.cantidadText}>+</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </ScrollView>
 
             {pedidoActual.length > 0 && (
@@ -1134,6 +1213,36 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  // ESTILOS PARA CATEGORÍAS
+  categoriaContainer: {
+    marginBottom: 15,
+    backgroundColor: 'white',
+    borderRadius: 10,
+    overflow: 'hidden',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  categoriaHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 15,
+    backgroundColor: '#f8f9fa',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e9ecef',
+  },
+  categoriaTitulo: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  categoriaFlecha: {
+    fontSize: 16,
+    color: '#666',
   },
   // ESTILOS PARA MODALES DE OPCIONES
   modalOpcionesContainer: {

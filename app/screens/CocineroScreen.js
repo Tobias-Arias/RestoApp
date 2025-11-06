@@ -1,18 +1,19 @@
 // screens/JS_CocineroScreen.js - VERSIÓN CORREGIDA
-import React, { useState, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  ScrollView, 
-  TouchableOpacity, 
-  StyleSheet, 
-  RefreshControl, 
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import {
   Alert,
-  Platform // 🆕 AGREGAR ESTA IMPORTACIÓN
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import { supabase } from '../../config/supabase';
 
 const CocineroScreen = () => {
+  const router = useRouter();
   const [pedidosPendientes, setPedidosPendientes] = useState([]);
   const [pedidosEnCocina, setPedidosEnCocina] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -123,6 +124,15 @@ const CocineroScreen = () => {
     });
   };
 
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      Alert.alert("Error", "No se pudo cerrar sesión");
+    } else {
+      router.replace("/screens/LoginScreen");
+    }
+  };
+
   return (
     <View style={styles.container}>
       <Text style={styles.titulo}>👨‍🍳 COCINA</Text>
@@ -225,12 +235,12 @@ const CocineroScreen = () => {
 
       </View>
 
-      {/* BOTÓN DE ACTUALIZAR */}
+      {/* BOTÓN DE CERRAR SESIÓN */}
       <TouchableOpacity 
-        style={styles.botonActualizar}
-        onPress={cargarPedidosCocina}
+        style={styles.botonCerrarSesion}
+        onPress={handleLogout}
       >
-        <Text style={styles.botonActualizarTexto}>🔄 Actualizar</Text>
+        <Text style={styles.botonCerrarSesionTexto}>Cerrar Sesión</Text>
       </TouchableOpacity>
     </View>
   );
@@ -363,14 +373,14 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     fontSize: 12,
   },
-  botonActualizar: {
-    backgroundColor: '#667eea',
+  botonCerrarSesion: {
+    backgroundColor: '#dc3545',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: 10,
   },
-  botonActualizarTexto: {
+  botonCerrarSesionTexto: {
     color: '#fff',
     fontWeight: 'bold',
     fontSize: 16,
